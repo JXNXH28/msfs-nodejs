@@ -1,5 +1,5 @@
 import { Connection } from './connection';
-import { ClientDataPeriod, ClientDataRequest, SimulatorDataPeriod } from './constants';
+import { ClientDataPeriod, ClientDataRequest, SimulatorDataPeriod, SimulatorObjectType } from './constants';
 import { ClientDataArea, SimulatorDataArea } from './dataareas';
 import { Dispatcher } from './dispatcher';
 import { SystemEvent } from './events';
@@ -95,6 +95,22 @@ export class Receiver {
 
     public requestSimulatorData(simulatorData: SimulatorDataArea, period: SimulatorDataPeriod): boolean {
         return this.dispatcher.requestSimulatorData(simulatorData, period);
+    }
+
+    public requestSimulatorDataOnObject(
+        simulatorData: SimulatorDataArea,
+        objectId: number,
+        period: SimulatorDataPeriod,
+    ): boolean {
+        return this.dispatcher.requestSimulatorDataOnObject(simulatorData, objectId, period);
+    }
+
+    public requestSimulatorDataOnObjectType(
+        simulatorData: SimulatorDataArea,
+        radiusMeters: number,
+        objectType: SimulatorObjectType,
+    ): boolean {
+        return this.dispatcher.requestSimulatorDataOnObjectType(simulatorData, radiusMeters, objectType);
     }
 
     public subscribeSystemEvent(systemEvent: SystemEvent): boolean {

@@ -7,6 +7,7 @@ using namespace msfs::simconnect;
 Dispatcher::Dispatcher(const Napi::CallbackInfo& info) :
         Napi::ObjectWrap<Dispatcher>(info),
         _connection(nullptr),
+        _requestId(0),
         _requestedClientAreas(),
         _requestedSimulatorDataArea(),
         _subscribedSystemEvents(),
@@ -157,6 +158,100 @@ Napi::Value Dispatcher::requestSimulatorData(const Napi::CallbackInfo& info) {
     auto retval = simulatorDataArea->requestData(this->_requestId++, period);
     if (retval) {
         this->_requestedSimulatorDataArea.push_back(simulatorDataArea);
+    }
+
+    return Napi::Boolean::New(env, retval);
+}
+
+Napi::Value Dispatcher::requestSimulatorDataOnObject(const Napi::CallbackInfo& info) {
+    Napi::Env env = info.Env();
+
+    if (this->_connection->isConnected() == false) {
+        Napi::Error::New(env, "Not connected to the server").ThrowAsJavaScriptException();
+        return env.Null();
+    }
+
+    if (info.Length() != 3) {
+        Napi::TypeError::New(env, "Wrong number of arguments").ThrowAsJavaScriptException();
+        return env.Null();
+    }
+    if (!info[0].IsObject()) {
+        Napi::TypeError::New(env, "Invalid argument type. 'simulatorDataArea' must be an object of type SimulatorDataArea").ThrowAsJavaScriptException();
+        return env.Null();
+    }
+    if (!info[1].IsNumber()) {
+        Napi::TypeError::New(env, "Invalid argument type. 'objectId' must be a number").ThrowAsJavaScriptException();
+        return env.Null();
+    }
+    if (!info[2].IsNumber()) {
+        Napi::TypeError::New(env, "Invalid argument type. 'period' must be a number").ThrowAsJavaScriptException();
+        return env.Null();
+    }
+
+    auto simulatorDataArea = Napi::ObjectWrap<SimulatorDataArea>::Unwrap(info[0].As<Napi::Object>());
+    const auto objectId = static_cast<SIMCONNECT_OBJECT_ID>(info[1].As<Napi::Number>().Uint32Value());
+    const auto period = static_cast<SIMCONNECT_PERIOD>(info[2].As<Napi::Number>().Uint32Value());
+    const auto retval = simulatorDataArea->requestDataOnObject(this->_requestId++, objectId, period);
+
+    if (retval) {
+        bool registered = false;
+        for (auto area : this->_requestedSimulatorDataArea) {
+            if (area->id() == simulatorDataArea->id()) {
+                registered = true;
+                break;
+            }
+        }
+
+        if (!registered) {
+            this->_requestedSimulatorDataArea.push_back(simulatorDataArea);
+        }
+    }
+
+    return Napi::Boolean::New(env, retval);
+}
+
+Napi::Value Dispatcher::requestSimulatorDataOnObjectType(const Napi::CallbackInfo& info) {
+    Napi::Env env = info.Env();
+
+    if (this->_connection->isConnected() == false) {
+        Napi::Error::New(env, "Not connected to the server").ThrowAsJavaScriptException();
+        return env.Null();
+    }
+
+    if (info.Length() != 3) {
+        Napi::TypeError::New(env, "Wrong number of arguments").ThrowAsJavaScriptException();
+        return env.Null();
+    }
+    if (!info[0].IsObject()) {
+        Napi::TypeError::New(env, "Invalid argument type. 'simulatorDataArea' must be an object of type SimulatorDataArea").ThrowAsJavaScriptException();
+        return env.Null();
+    }
+    if (!info[1].IsNumber()) {
+        Napi::TypeError::New(env, "Invalid argument type. 'radiusMeters' must be a number").ThrowAsJavaScriptException();
+        return env.Null();
+    }
+    if (!info[2].IsNumber()) {
+        Napi::TypeError::New(env, "Invalid argument type. 'objectType' must be a number").ThrowAsJavaScriptException();
+        return env.Null();
+    }
+
+    auto simulatorDataArea = Napi::ObjectWrap<SimulatorDataArea>::Unwrap(info[0].As<Napi::Object>());
+    const auto radiusMeters = static_cast<DWORD>(info[1].As<Napi::Number>().Uint32Value());
+    const auto objectType = static_cast<SIMCONNECT_SIMOBJECT_TYPE>(info[2].As<Napi::Number>().Uint32Value());
+    const auto retval = simulatorDataArea->requestDataOnObjectType(this->_requestId++, radiusMeters, objectType);
+
+    if (retval) {
+        bool registered = false;
+        for (auto area : this->_requestedSimulatorDataArea) {
+            if (area->id() == simulatorDataArea->id()) {
+                registered = true;
+                break;
+            }
+        }
+
+        if (!registered) {
+            this->_requestedSimulatorDataArea.push_back(simulatorDataArea);
+        }
     }
 
     return Napi::Boolean::New(env, retval);
@@ -538,7 +633,8 @@ Napi::Value Dispatcher::nextDispatch(const Napi::CallbackInfo& info) {
         }
         break;
     }
-    case SIMCONNECT_RECV_ID_SIMOBJECT_DATA: {
+    case SIMCONNECT_RECV_ID_SIMOBJECT_DATA:
+    case SIMCONNECT_RECV_ID_SIMOBJECT_DATA_BYTYPE: {
         SIMCONNECT_RECV_SIMOBJECT_DATA* data = static_cast<SIMCONNECT_RECV_SIMOBJECT_DATA*>(receiveData);
 
         bool found = false;
@@ -548,7 +644,8 @@ Napi::Value Dispatcher::nextDispatch(const Napi::CallbackInfo& info) {
 
                 Napi::Object dataObject = Napi::Object::New(env);
                 dataObject.Set(Napi::String::New(env, "definitionId"), Napi::Number::New(env, area->id()));
-                Napi::Object content = Napi::Object::New(env);
+                dataObject.Set(Napi::String::New(env, "requestId"), Napi::Number::New(env, data->dwRequestID));
+                dataObject.Set(Napi::String::New(env, "objectId"), Napi::Number::New(env, data->dwObjectID));
                 dataObject.Set(Napi::String::New(env, "content"), this->convertSimulatorDataArea(env, receiveData, size, array, area->dataDefinitions()));
 
                 object.Set(Napi::String::New(env, "data"), dataObject);
@@ -626,6 +723,8 @@ Napi::Object Dispatcher::initialize(Napi::Env env, Napi::Object exports) {
     Napi::Function func = DefineClass(env, "DispatcherBindings", {
         InstanceMethod<&Dispatcher::requestClientData>("requestClientData", static_cast<napi_property_attributes>(napi_writable | napi_configurable)),
         InstanceMethod<&Dispatcher::requestSimulatorData>("requestSimulatorData", static_cast<napi_property_attributes>(napi_writable | napi_configurable)),
+        InstanceMethod<&Dispatcher::requestSimulatorDataOnObject>("requestSimulatorDataOnObject", static_cast<napi_property_attributes>(napi_writable | napi_configurable)),
+        InstanceMethod<&Dispatcher::requestSimulatorDataOnObjectType>("requestSimulatorDataOnObjectType", static_cast<napi_property_attributes>(napi_writable | napi_configurable)),
         InstanceMethod<&Dispatcher::subscribeSystemEvent>("subscribeSystemEvent", static_cast<napi_property_attributes>(napi_writable | napi_configurable)),
         InstanceMethod<&Dispatcher::unsubscribeSystemEvent>("unsubscribeSystemEvent", static_cast<napi_property_attributes>(napi_writable | napi_configurable)),
         InstanceMethod<&Dispatcher::nextDispatch>("nextDispatch", static_cast<napi_property_attributes>(napi_writable | napi_configurable)),

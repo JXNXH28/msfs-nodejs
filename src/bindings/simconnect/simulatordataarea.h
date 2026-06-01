@@ -44,6 +44,24 @@ namespace simconnect {
          */
         bool requestData(SIMCONNECT_DATA_REQUEST_ID requestId, SIMCONNECT_PERIOD period);
         /**
+         * @brief Requests simulator data for a specific simulator object ID
+         * @param[in,out] requestId The request ID and will be updated with every call
+         * @param[in] objectId The simulator object ID to request data from
+         * @param[in] period The period to request the data
+         * @return True if all fields are requested, else false
+         */
+        bool requestDataOnObject(SIMCONNECT_DATA_REQUEST_ID requestId, SIMCONNECT_OBJECT_ID objectId,
+                                 SIMCONNECT_PERIOD period);
+        /**
+         * @brief Requests simulator data for all sim objects of a type within the given radius
+         * @param[in,out] requestId The request ID and will be updated with every call
+         * @param[in] radiusMeters The radius around the user aircraft in meters
+         * @param[in] objectType The simulator object type to request
+         * @return True if all fields are requested, else false
+         */
+        bool requestDataOnObjectType(SIMCONNECT_DATA_REQUEST_ID requestId, DWORD radiusMeters,
+                                     SIMCONNECT_SIMOBJECT_TYPE objectType);
+        /**
          * @brief Requests the data of the simulator data area with already existing request IDs
          * @param[in] period The period to request the data
          * @return True if all fields are requested, else false

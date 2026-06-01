@@ -3,12 +3,14 @@ import { SimulatorDataType, SimulatorDataWaypointFlags } from '../constants';
 export interface SimulatorDataDefinition {
     type: SimulatorDataType,
     name: string,
-    unit: string,
+    unit?: string | null,
     memberName: string,
 }
 
 export interface SimulatorDataRequestMessage {
     definitionId: number;
+    requestId: number;
+    objectId: number;
     content: object;
 }
 

@@ -68,8 +68,9 @@ Napi::Value SimulatorDataArea::addDataDefinition(const Napi::CallbackInfo& info)
             .ThrowAsJavaScriptException();
         return env.Null();
     }
-    if (!definitionJS.Has("unit") || !definitionJS.Get("unit").IsString()) {
-        Napi::TypeError::New(env, "Property not found or invalid. 'unit' needs to be defined as a string")
+    if (definitionJS.Has("unit") && !definitionJS.Get("unit").IsString() && !definitionJS.Get("unit").IsNull() &&
+        !definitionJS.Get("unit").IsUndefined()) {
+        Napi::TypeError::New(env, "Invalid property. 'unit' needs to be defined as a string, null, or undefined")
             .ThrowAsJavaScriptException();
         return env.Null();
     }
@@ -82,11 +83,15 @@ Napi::Value SimulatorDataArea::addDataDefinition(const Napi::CallbackInfo& info)
     struct SimulatorDataDefinition definition;
     definition.type = static_cast<SIMCONNECT_DATATYPE>(definitionJS.Get("type").As<Napi::Number>().Uint32Value());
     definition.name = definitionJS.Get("name").As<Napi::String>().Utf8Value();
-    definition.unit = definitionJS.Get("unit").As<Napi::String>().Utf8Value();
+    definition.unit =
+        definitionJS.Has("unit") && definitionJS.Get("unit").IsString()
+            ? definitionJS.Get("unit").As<Napi::String>().Utf8Value()
+            : "";
     definition.memberName = definitionJS.Get("memberName").As<Napi::String>().Utf8Value();
 
     HRESULT result = SimConnect_AddToDataDefinition(this->_connection->simConnect(), this->_id, definition.name.c_str(),
-                                                    definition.unit.c_str());
+                                                    definition.unit.empty() ? nullptr : definition.unit.c_str(),
+                                                    definition.type);
     if (result != S_OK) {
         this->_lastError = "Unable to add the data definition";
         return Napi::Boolean::New(env, false);
@@ -105,15 +110,34 @@ bool SimulatorDataArea::requestData(SIMCONNECT_DATA_REQUEST_ID requestId, SIMCON
     return this->updateRequestData(period);
 }
 
-bool SimulatorDataArea::updateRequestData(SIMCONNECT_PERIOD period) {
-    HRESULT result = SimConnect_RequestDataOnSimObject(this->_connection->simConnect(), this->_requestId,
-                                                       this->_id, SIMCONNECT_OBJECT_ID_USER, period);
+bool SimulatorDataArea::requestDataOnObject(SIMCONNECT_DATA_REQUEST_ID requestId, SIMCONNECT_OBJECT_ID objectId,
+                                            SIMCONNECT_PERIOD period) {
+    this->_requestId = requestId;
+    HRESULT result =
+        SimConnect_RequestDataOnSimObject(this->_connection->simConnect(), this->_requestId, this->_id, objectId, period);
     if (result != S_OK) {
-        this->_lastError = "Unable to request the simulator data";
+        this->_lastError = "Unable to request the simulator object data";
         return false;
     }
 
     return true;
+}
+
+bool SimulatorDataArea::requestDataOnObjectType(SIMCONNECT_DATA_REQUEST_ID requestId, DWORD radiusMeters,
+                                                SIMCONNECT_SIMOBJECT_TYPE objectType) {
+    this->_requestId = requestId;
+    HRESULT result = SimConnect_RequestDataOnSimObjectType(this->_connection->simConnect(), this->_requestId, this->_id,
+                                                           radiusMeters, objectType);
+    if (result != S_OK) {
+        this->_lastError = "Unable to request the simulator object type data";
+        return false;
+    }
+
+    return true;
+}
+
+bool SimulatorDataArea::updateRequestData(SIMCONNECT_PERIOD period) {
+    return this->requestDataOnObject(this->_requestId, SIMCONNECT_OBJECT_ID_USER, period);
 }
 
 Napi::Value SimulatorDataArea::lastError(const Napi::CallbackInfo& info) {

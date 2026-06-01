@@ -50,6 +50,18 @@ namespace simconnect {
          */
         Napi::Value requestSimulatorData(const Napi::CallbackInfo& info);
         /**
+         * @brief Requests all elements of a SimulatorDataArea for one simulator object ID
+         * @param info The information block with the SimulatorDataArea, object ID and period
+         * @return True if the entries are requested, else false
+         */
+        Napi::Value requestSimulatorDataOnObject(const Napi::CallbackInfo& info);
+        /**
+         * @brief Requests all elements of a SimulatorDataArea for simulator objects of a type
+         * @param info The information block with the SimulatorDataArea, radius in meters and object type
+         * @return True if the entries are requested, else false
+         */
+        Napi::Value requestSimulatorDataOnObjectType(const Napi::CallbackInfo& info);
+        /**
          * @brief Subscribes to a system event of SystemEvent
          * @param info The information block with the SystemEvent
          * @return True if the subscribtion was successful, else false

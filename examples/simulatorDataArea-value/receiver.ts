@@ -12,7 +12,7 @@ const simConnectOpen = (message: OpenMessage): void => {
     console.log(`Connected to ${message.application.name} - v${message.application.version.major}.${message.application.version.minor}`);
 
     if (testData !== null && receiver !== null) {
-        if (receiver.requestSimulatorData(testData, SimulatorDataPeriod.Once)) {
+        if (!receiver.requestSimulatorDataOnObject(testData, 0, SimulatorDataPeriod.Once)) {
             console.log('Unable to request the simulator data');
         }
     }
@@ -33,7 +33,7 @@ const simConnectError = (message: ErrorMessage): void => {
 const simConnectSimulatorDataRequest = (message: SimulatorDataRequestMessage): void => {
     const entry = Object.entries(message.content)[0];
     const data = entry[1] as Number;
-    console.log(`Received data: ${data}`);
+    console.log(`Received data for object ${message.objectId}: ${data}`);
 };
 
 const simConnectException = (message: ExceptionMessage): void => {

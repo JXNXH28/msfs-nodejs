@@ -1,7 +1,8 @@
 # compiled output
 *.js*
 *.d.ts
-!/dist/libs/simconnect.node
+!/dist/
+!/dist/**
 /node_modules
 /src/node_modules
 /src/bindings/simconnect/build

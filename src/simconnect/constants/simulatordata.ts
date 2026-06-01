@@ -26,6 +26,15 @@ export enum SimulatorDataPeriod {
     Second = 4,
 }
 
+export enum SimulatorObjectType {
+    User = 0,
+    All = 1,
+    Aircraft = 2,
+    Helicopter = 3,
+    Boat = 4,
+    Ground = 5,
+}
+
 export enum SimulatorDataWaypointFlags {
     SpeedRequested = 0x04,
     ThrottleRequested = 0x08,
